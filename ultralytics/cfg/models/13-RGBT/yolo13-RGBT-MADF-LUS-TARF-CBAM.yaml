@@ -1,0 +1,81 @@
+﻿# YOLOv13-RGBT with MADF + LUS + TARF + CBAM
+# TARF is inserted before CBAM to conservatively refine final detection features.
+
+nc: 3
+scales:
+  n: [0.50, 0.25, 1024]
+  s: [0.50, 0.50, 1024]
+
+ch: 4
+backbone:
+  # RGB Branch
+  - [-1, 1, Silence, []]
+  - [0, 1, SilenceChannel, [0,3]]
+  - [-1, 1, Conv, [64, 3, 2]]
+  - [-1, 1, Conv, [128, 3, 2, 1, 2]]
+  - [-1, 2, DSC3k2, [256, False, 0.25]]
+  - [-1, 1, Conv, [256, 3, 2, 1, 4]]
+  - [-1, 2, DSC3k2, [512, False, 0.25]]
+  - [-1, 1, LASK, [512]]
+  - [-1, 4, A2C2f, [512, True, 4]]
+  - [-1, 1, LASK, [1024]]
+  - [-1, 4, A2C2f, [1024, True, 1]]
+
+  # IR Branch
+  - [0, 1, SilenceChannel, [3,4]]
+  - [-1, 1, Conv, [64, 3, 2]]
+  - [-1, 1, Conv, [128, 3, 2, 1, 2]]
+  - [-1, 2, DSC3k2, [256, False, 0.25]]
+  - [-1, 1, Conv, [256, 3, 2, 1, 4]]
+  - [-1, 2, DSC3k2, [512, False, 0.25]]
+  - [-1, 1, LASK, [512]]
+  - [-1, 4, A2C2f, [512, True, 4]]
+  - [-1, 1, LASK, [1024]]
+  - [-1, 4, A2C2f, [1024, True, 1]]
+
+  # MADF Fusion
+  - [[6, 16], 1, MADF, [512, 512]]
+  - [[8, 18], 1, MADF, [512, 512]]
+  - [[10, 20], 1, MADF, [1024, 1024]]
+
+head:
+  - [[21, 22, 23], 2, HyperACE, [1024, 8, True, True, 0.5, 1, "both"]]
+  - [-1, 1, LUS, []]
+  - [24, 1, DownsampleConv, []]
+  - [[22, 24], 1, FullPAD_Tunnel, []]
+  - [[21, 25], 1, Concat, [1]]
+  - [[23, 26], 1, FullPAD_Tunnel, []]
+
+  - [-1, 1, LUS, []]
+  - [[-1, 27], 1, Concat, [1]]
+  - [-1, 2, DSC3k2, [1024, True]]
+  - [[-1, 24], 1, FullPAD_Tunnel, []]
+
+  - [32, 1, LUS, []]
+  - [[-1, 28], 1, Concat, [1]]
+  - [-1, 2, DSC3k2, [256, True]]
+  - [25, 1, Conv, [256, 1, 1]]
+  - [[36, 37], 1, FullPAD_Tunnel, []]
+
+  - [-1, 1, Conv, [256, 3, 2]]
+  - [[-1, 33], 1, Concat, [1]]
+  - [-1, 2, DSC3k2, [1024, True]]
+  - [[-1, 24], 1, FullPAD_Tunnel, []]
+
+  - [41, 1, Conv, [512, 3, 2]]
+  - [[-1, 29], 1, Concat, [1]]
+  - [-1, 2, DSC3k2, [1024, True]]
+  - [26, 1, Conv, [1024, 3]]
+  - [[-1, -2], 1, FullPAD_Tunnel, []]
+
+  # TARF: target-aware reliability-guided refinement before CBAM
+  - [[38, 6, 16], 1, TARF, []]
+  - [[42, 8, 18], 1, TARF, []]
+  - [[47, 10, 20], 1, TARF, []]
+
+  # CBAM detection feature attention
+  - [48, 1, CBAM, []]
+  - [49, 1, CBAM, []]
+  - [50, 1, CBAM, []]
+
+  - [[51, 52, 53], 1, Detect, [nc]]

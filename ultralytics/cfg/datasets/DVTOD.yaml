@@ -1,0 +1,13 @@
+# DVTOD Dataset Configuration
+# Drone-based Visible-Thermal Object Detection Dataset
+
+path: ../DVTODdataset  # Update to your local DVTOD dataset root directory
+train: vis1/images/train
+val:   vis1/images/val
+
+nc: 3
+names: ['person', 'car', 'bicycle']
+channels: 4
+
+use_simotm: RGBT
+pairs_rgb_ir: ['vis1', 'ir1']
